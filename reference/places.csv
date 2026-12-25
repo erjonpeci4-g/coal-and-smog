@@ -1,0 +1,12 @@
+name,lat,lon,source
+Prishtina,42.6629,21.1655,town centre
+Obiliq,42.6869,21.0703,Open-Meteo geocoding
+Drenas,42.6256,20.8939,town centre
+Mitrovica,42.8833,20.8667,Open-Meteo geocoding
+Peja,42.6591,20.2883,Open-Meteo geocoding
+Prizren,42.2139,20.7397,Open-Meteo geocoding
+Brezovica,42.1800,21.0000,ski centre area
+Hani i Elezit,42.1500,21.2967,Open-Meteo geocoding
+Gjilan,42.4605,21.4699,Open-Meteo geocoding
+Kosovo A,42.6753,21.0833,Wikidata
+Kosovo B,42.6937,21.0571,Wikidata
