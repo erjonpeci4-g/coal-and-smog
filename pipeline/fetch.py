@@ -12,6 +12,7 @@ HERE = Path(__file__).resolve().parent.parent
 RAW = HERE / 'data' / 'raw'
 AGENT = {'User-Agent': 'data-client/1.0'}
 LOCK, LAST = Lock(), {}
+REFILL = {}   # source: text in the file name. These are asked for again even if a saved copy is final.
 
 # IPv6 is broken on some networks and Python tries it first, so use IPv4 only.
 _all = socket.getaddrinfo
@@ -44,10 +45,11 @@ def get(source, name, url, body=None, gap=1.0, timeout=90, final=False, known=No
     """
     old = (known if known is not None else newest()).get((source, name))
     path = RAW / old['file'] if old else None
-    if old and final and path.exists():
+    again = source in REFILL and REFILL[source] in name
+    if old and final and path.exists() and not again:
         return path, 'kept'
     headers = dict(AGENT)
-    if old and path.exists() and old.get('etag') and body is None:
+    if old and path.exists() and old.get('etag') and body is None and not again:
         headers['If-None-Match'] = old['etag']
     if body is not None:
         headers['Content-Type'] = 'application/json'

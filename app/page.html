@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coal and Smog</title>
+<style>
+@font-face { font-family: Overpass; src: url(/Overpass.ttf); font-weight: 100 900 }
+/* One meaning each: plum = the coal plants, blue = cold, ochre = fine dust. */
+:root { --plant: #8a2f5a; --cold: #1f77a8; --dust: #b07818; --ink: #20262b; --soft: #566069; --line: #c9d0d0; --page: #eef1f0; --sheet: #fbfcfb;
+  --d0: #e6e2d3; --d1: #dcc48e; --d2: #c4923a; --d3: #8f5d10; --d4: #4f3105 }
+* { box-sizing: border-box }
+html { scroll-padding-top: 20px }
+body { margin: 0; background: var(--page); color: var(--ink); font: 400 17px/1.5 Overpass, system-ui, sans-serif; font-variant-numeric: tabular-nums }
+.wrap { max-width: 1200px; margin: 0 auto; padding: 0 28px }
+h1, h2, h3, p { margin: 0 }
+h1 { font-size: clamp(30px, 4.3vw, 52px); line-height: 1.05; font-weight: 800; letter-spacing: -.02em; max-width: 17ch }
+h2 { font-size: clamp(23px, 2.5vw, 31px); line-height: 1.15; font-weight: 750; letter-spacing: -.01em; max-width: 26ch }
+h3 { font-size: 18px; font-weight: 700; line-height: 1.3 }
+button, select { font: inherit; color: inherit; cursor: pointer }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px }
+a { color: inherit; text-underline-offset: 3px }
+.soft { color: var(--soft) }
+.small { font-size: 15px }
+.btn { background: var(--sheet); border: 1.5px solid var(--ink); border-radius: 4px; padding: 8px 14px 6px; font-weight: 600; min-height: 44px }
+.btn:hover { background: #dfe5e4 }
+.btn.main { background: var(--ink); color: #fff; padding: 10px 20px 8px; font-size: 18px }
+.btn.main:hover { background: #3a444c }
+.btn:disabled { opacity: .4; cursor: default }
+
+header { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-top: 16px; padding-bottom: 14px }
+nav { display: flex; gap: 4px; flex-wrap: wrap }
+nav button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 8px 12px 5px; font-weight: 600; min-height: 44px }
+nav button[aria-current=page] { border-color: var(--ink) }
+.lang { background: none; border: 0; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; padding: 0 4px }
+
+.top { display: grid; grid-template-columns: 1fr minmax(320px, 440px); gap: 20px 56px; align-items: end; padding-top: 12px; padding-bottom: 24px }
+.top p { font-size: 19px; line-height: 1.42 }
+.top .btn { margin-top: 14px }
+.top .btn + .btn { margin-left: 8px }
+
+.scene { position: relative; background: #cddadd }
+.scene canvas { display: block; width: 100%; height: clamp(270px, 38vw, 430px) }
+.tag:empty { display: none }
+.tag { position: absolute; font-size: 15px; font-weight: 700; background: var(--sheet); border-radius: 3px; padding: 4px 9px 2px; border-left: 5px solid }
+.tag.p { border-color: var(--plant) } .tag.c { border-color: var(--cold) }
+
+.facts { background: var(--sheet); border-bottom: 1px solid var(--line) }
+.facts .wrap { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr; }
+.fact { padding: 16px 20px 12px 0 }
+.fact b { display: block; font-size: 34px; line-height: 1.1; font-weight: 750; letter-spacing: -.02em }
+.fact b small { font-size: 17px; font-weight: 500; letter-spacing: 0 }
+.fact .key { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 7px }
+.fact .key i { width: 12px; height: 12px; border-radius: 2px; flex: none; margin-top: -3px }
+.fact .note { font-size: 15px; color: var(--soft); line-height: 1.35 }
+
+.bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding-top: 20px; padding-bottom: 8px }
+.bar select { background: var(--sheet); border: 1.5px solid var(--ink); border-radius: 4px; padding: 8px 10px 6px; min-height: 44px; font-weight: 600; max-width: 100% }
+.bar .date { font-weight: 700; font-size: 19px; min-width: 9.5em; text-align: center }
+.bar .gap { flex: 1 }
+.examples { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; padding-bottom: 6px }
+.link { background: none; border: 0; padding: 6px 0; text-decoration: underline; text-underline-offset: 4px; font-weight: 600; min-height: 40px; text-align: left }
+.link:hover { text-decoration-thickness: 2px }
+
+section { padding-top: 30px; padding-bottom: 14px }
+.head { display: flex; justify-content: space-between; align-items: end; gap: 8px 28px; flex-wrap: wrap; margin-bottom: 14px }
+.head p { max-width: 62ch }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 15px; align-items: center }
+.legend span { display: inline-flex; align-items: center; gap: 6px }
+.legend i { width: 16px; height: 12px; border-radius: 2px; display: inline-block; margin-top: -3px }
+.legend i.dash { height: 0; border-top: 2px solid var(--ink); border-radius: 0; margin-top: -2px }
+.legend i.none { background: repeating-linear-gradient(135deg, #b9c2c2 0 1px, transparent 1px 4px); border: 1px solid #b9c2c2 }
+svg { display: block; width: 100%; overflow: visible }
+svg text { font-family: inherit; font-size: 14px; fill: var(--soft) }
+svg text.strong { fill: var(--ink); font-weight: 700 }
+#cal { width: 100%; display: block; cursor: pointer; touch-action: manipulation }
+
+.tests { display: flex; flex-wrap: wrap; border-bottom: 1.5px solid var(--ink); margin-top: 26px }
+.tests button { flex: 1 1 150px; background: none; border: 1.5px solid transparent; border-bottom: 0; padding: 11px 12px 8px; font-weight: 600; text-align: left; line-height: 1.25; min-height: 48px; border-radius: 4px 4px 0 0 }
+.tests button:hover { background: #e2e7e6 }
+.tests button[aria-selected=true] { background: var(--sheet); border-color: var(--ink); margin-bottom: -1.5px; padding-bottom: 10px }
+.panel { background: var(--sheet); border: 1.5px solid var(--ink); border-top: 0; padding: 26px 28px 28px; display: grid; grid-template-columns: minmax(260px, 1fr) minmax(0, 1.7fr); gap: 24px 48px; align-items: start }
+.panel p + p { margin-top: 12px }
+.panel h2 { margin-bottom: 12px }
+.grid4 { display: grid; grid-template-columns: auto 1fr 1fr; gap: 3px }
+.grid4 > div { padding: 10px 14px 8px }
+.grid4 .col, .grid4 .row { font-weight: 700; font-size: 16px; line-height: 1.3 }
+.grid4 .row { align-self: center; padding-left: 0; max-width: 9em }
+.grid4 .cell { min-height: 128px; display: flex; flex-direction: column; justify-content: end; border-radius: 3px }
+.grid4 .cell b { font-size: 42px; line-height: 1; font-weight: 750; letter-spacing: -.02em }
+.grid4 .cell span { font-size: 15px }
+.limits { display: grid; grid-template-columns: repeat(auto-fit, minmax(225px, 1fr)); gap: 20px 32px; margin-top: 14px }
+.limits p { margin-top: 4px }
+
+table { border-collapse: collapse; width: 100%; font-size: 15px }
+th { text-align: left; font-weight: 700; border-bottom: 1.5px solid var(--ink); padding: 8px 14px 5px 0; vertical-align: bottom }
+td { border-bottom: 1px solid var(--line); padding: 9px 14px 6px 0; vertical-align: top }
+td.n, th.n { text-align: right }
+.scroll { overflow-x: auto }
+.check { display: grid; grid-template-columns: 74px minmax(200px, 1fr) minmax(0, 1.5fr) minmax(0, 1.7fr); gap: 4px 20px; border-top: 1px solid var(--line); padding: 13px 0 10px; line-height: 1.4 }
+.check .st { font-weight: 700 }
+.check h3 { font-size: 17px }
+.check .lab { font-weight: 700 }
+.full td { text-align: right; padding: 6px 8px 4px; border: 2px solid var(--sheet); min-width: 46px }
+.full td:first-child { text-align: left; white-space: nowrap; border-left: 0; padding-left: 0 }
+.full th { text-align: right; padding: 6px 8px 4px } .full th:first-child { text-align: left; padding-left: 0 }
+dialog { border: 1.5px solid var(--ink); border-radius: 5px; padding: 24px 26px; max-width: 760px; width: calc(100% - 28px); max-height: 88vh; color: var(--ink); background: var(--sheet) }
+dialog::backdrop { background: #20262b99 }
+dialog .head { align-items: start; flex-wrap: nowrap }
+.hash { word-break: break-all }
+#tip { position: fixed; z-index: 9; pointer-events: none; background: var(--ink); color: #fff; font-size: 15px; line-height: 1.35; padding: 7px 11px 5px; border-radius: 4px; max-width: 270px; display: none }
+footer { border-top: 1px solid var(--line); margin-top: 34px; padding: 18px 0 40px; font-size: 15px; color: var(--soft) }
+[hidden] { display: none !important }
+
+@media (max-width: 860px) {
+  .wrap { padding: 0 16px }
+  .top, .panel { grid-template-columns: minmax(0, 1fr) }
+  .top { gap: 14px; padding-top: 18px; padding-bottom: 18px }
+  .top p { font-size: 18px }
+  .facts .wrap { grid-template-columns: 1fr 1fr }
+  .fact { padding: 12px 12px 8px 0 }
+  .fact b { font-size: 28px }
+  .panel { padding: 20px 16px }
+  .check { grid-template-columns: 1fr }
+  .tests { flex-direction: column; border-bottom: 0 }
+  .tests button { flex: none; border: 1.5px solid var(--line); border-radius: 0; margin-bottom: -1.5px }
+  .tests button[aria-selected=true] { margin-bottom: -1.5px; position: relative }
+  .panel { border-top: 1.5px solid var(--ink) }
+  .grid4 > div { padding: 8px 10px 6px } .grid4 .cell { min-height: 100px } .grid4 .cell b { font-size: 32px }
+  .grid4 .row { max-width: 5.4em; font-size: 15px }
+  header { align-items: start } nav button { padding: 8px 8px 5px }
+  .bar .date { order: -1; flex: 1 0 100%; text-align: left }
+  .bar .gap { display: none }
+  .top .btn + .btn { margin-left: 0 }
+}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <nav aria-label="Pages"><button data-view="day"></button><button data-view="answer"></button><button data-view="data"></button></nav>
+  <button class="lang" id="lang"></button>
+</header>
+
+<main id="day" hidden>
+  <div class="wrap top">
+    <h1 data-t="title"></h1>
+    <div><p data-t="short"></p><button class="btn main" id="worst"></button> <button class="btn" data-go="answer" data-t="how"></button></div>
+  </div>
+  <div class="scene"><canvas id="scene" role="img"></canvas><span class="tag p" id="tagp"></span><span class="tag c" id="tagc"></span></div>
+  <div class="facts"><div class="wrap" id="facts"></div></div>
+  <div class="wrap">
+    <div class="bar">
+      <select id="station"></select>
+      <span class="gap"></span>
+      <button class="btn" id="prev"></button><span class="date" id="date" aria-live="polite"></span><button class="btn" id="next"></button>
+      <button class="btn" id="play"></button>
+    </div>
+    <div class="examples"><span class="soft" data-t="examples"></span><button class="link" data-ex="clean"></button><button class="link" data-ex="low"></button><button class="link" data-ex="both"></button></div>
+    <section style="padding-top:16px"><div class="head"><div class="legend" id="hourkey"></div><button class="link small" id="trace" data-t="trace"></button></div><div id="hours"></div></section>
+    <section><div class="head"><div><h2 id="caltitle"></h2><p class="soft" data-t="calhelp"></p></div><div class="legend" id="calkey"></div></div><canvas id="cal" role="img"></canvas></section>
+  </div>
+</main>
+
+<main id="answer" class="wrap" hidden>
+  <div class="top"><h1 data-t="atitle"></h1><p data-t="ashort"></p></div>
+  <div class="tests" role="tablist" id="tests"></div>
+  <div class="panel" role="tabpanel" id="panel"></div>
+  <section><h2 data-t="limits"></h2><div class="limits" id="limits"></div></section>
+</main>
+
+<main id="data" class="wrap" hidden>
+  <div class="top"><h1 data-t="dtitle"></h1><p id="dshort"></p></div>
+  <section><h2 data-t="checks"></h2><p class="soft" style="margin:6px 0 16px" data-t="checkshelp"></p><div id="checks"></div></section>
+  <section><h2 data-t="sources"></h2><div class="scroll" style="margin-top:12px"><table id="sources"></table></div></section>
+  <section><h2 data-t="complete"></h2><p class="soft" style="margin:6px 0 12px" data-t="completehelp"></p><div class="scroll"><table class="full" id="complete"></table></div></section>
+</main>
+
+<div class="wrap"><footer data-t="foot"></footer></div>
+<dialog id="box"><div class="head"><h2 id="boxtitle"></h2><button class="btn" id="close"></button></div><div id="boxbody"></div></dialog>
+<div id="tip"></div>
+
+<script>
+const T = {
+en: {
+  day: 'A day', answer: 'How I know', data: 'The data', other: 'Shqip',
+  title: 'Is it the power plant or the chimneys?',
+  short: 'Around Prishtina and Obiliq, smog goes along with cold days, when homes are heated. I found no sign that it goes along with how hard the coal plants run.',
+  worst: 'Show the worst day', nextworst: 'Show the next worst day', how: 'How I know',
+  prev: 'Day before', next: 'Day after', play: 'Play the day', stop: 'Stop',
+  examples: 'Three winter days to compare:', ex: { clean: 'Plants near full, clean air', low: 'Plants low, heavy smog', both: 'Plants near full, heavy smog' },
+  dust: 'Fine dust', plant: 'Coal plants', cold: 'Temperature', wind: 'Wind',
+  unit: 'µg/m³', average: 'average of the day', at: h => `at ${h}:00`,
+  limit: (x, r) => (x >= 25 ? `${(x / 25).toFixed(1)} times` : 'below') + ' the EU’s daily limit' + (r <= 50 ? `. ${r == 1 ? 'The worst day' : `Number ${r} of the worst days`} here` : ''),
+  nodust: 'no full day of readings', nomw: 'hourly output is published from August 2021', ofmax: x => `${x}% of the most they reached since 2021`,
+  km: (k, n) => `${k} km from ${n}`, to: n => `blowing from the plants towards ${n}`, away: n => `not blowing from the plants towards ${n}`, calm: 'almost still',
+  tagp: k => `Coal plants, ${k} km away`, tagc: n => `${n}`, embassy: 'Reading from the US Embassy’s monitor',
+  homes: t => t < 0 ? 'freezing' : t < 15 ? 'cold enough to heat homes' : 'no heating needed',
+  thisday: 'this day', usual: m => `usual for ${m}`, line: 'EU daily limit, 25', trace: 'Where these numbers come from',
+  caltitle: n => `Every day in ${n}`, calhelp: 'Each row is one winter, with January in the middle. Pick a day to see it above.',
+  smog: 'Smog days', of: (a, b) => `${a} of ${b}`, none: 'no readings', rowtip: (a, b) => `${a} days above 25 µg/m³, out of ${b} measured`,
+  months: ['January','February','March','April','May','June','July','August','September','October','November','December'],
+  boxtitle: 'Where these numbers come from', close: 'Close',
+  box: d => d.monitor == 'embassy' ? 'The official station has no usable readings for this day, so these are from the US Embassy’s monitor, archived by OpenAQ.' : 'These readings were measured by Kosovo’s Hydrometeorological Institute and published by the European Environment Agency. The hours are corrected for the clock errors listed under The data.',
+  hour: 'Hour', reading: 'Fine dust, µg/m³', row: 'Row in the file', file: 'Raw file', download: 'Download', fetched: 'Fetched', sum: 'Checksum', plantfile: 'Plant output',
+  atitle: 'Dust follows the cold, not the plants’ output', ashort: 'I looked for the plants’ part in six ways. All but the last use the five stations around the plants, from August 2021, when hourly output was first published, to the end of 2025. The last compares all towns.',
+  tests: ['The first look', 'Sort the days', 'Take the weather out', 'When a unit stops', 'Guess a new year', 'Near and far'],
+  p0: (q, n) => [`At first the plants look guilty`, `Sort ${n.toLocaleString('en')} days by plant output, and the quarter with the highest output has ${(q[3].dust / q[0].dust).toFixed(1)} times the dust of the lowest.`, `But those are also the cold days: ${f1(q[3].temp)} °C against ${f1(q[0].temp)} °C. The plants run harder in winter, when homes are heated too. The next steps pull the two apart.`],
+  quarter: ['Lowest output', 'Low', 'High', 'Highest output'], q0: 'Fine dust, µg/m³', deg: t => `${f1(t)} °C`,
+  g: { low: 'Plants lower', high: 'Plants higher', cold: 'Cold days', mild: 'Mild days', days: (n, s) => `${s} smog days of ${n}` },
+  p1: (g, f) => [`Cold days are dirtier. Days with more coal power are not.`, `${g.days} winter days, split in half by temperature (${f(g.split_temp)} °C) and by plant output (${Math.round(g.split_mw)} MW). The numbers are average fine dust, in µg/m³.`, `Cold days had ${f(g.cold_minus_mild.gap)} more (likely between ${f(g.cold_minus_mild.low)} and ${f(g.cold_minus_mild.high)}). Days with higher output had ${f(-g.high_minus_low.gap)} less, which is within chance (between ${f(-g.high_minus_low.low)} less and ${f(g.high_minus_low.high)} more).`],
+  p2: (p, c, q) => [`Cold goes along with about a fifth of the dust`, `Wind, rain and trapped air change the dust too. A model learns their effect from other weeks, takes it out, and compares what is left with the cold and with the plants’ output.`, `For the plants the best estimate is below zero, and the range reaches ${p} at most. Between ${c[0]} and ${c[1]} goes along with cold.`, `To check that the model can see a plant effect, I hid an invented one in the data. It found ${q} of it.`],
+  share: 'Share of the year’s fine dust that goes along with it', range: 'The line is the 95% range', far: n => `Cold, ${n}`, pl: 'Plant output', co: 'Cold', around: 'around the plants',
+  p3: t => [`${t.events} sudden stops and starts, no clear change in the dust`, `Sometimes a coal unit stops or starts within hours, whatever the weather. That is the closest thing to an experiment.`, `Per 100 MW the dust moved by ${f1(t.per_100mw)} µg/m³ (between ${f1(t.low)} and ${f1(t.high)}). Ordinary days move that much by chance ${Math.round(t.chance * 100)} times out of 100.`, `Each dot is one stop or start. Pick one to see the day.`],
+  tx: 'Change in plant output, MW', ty: 'Change in dust the weather does not explain, µg/m³', tdot: r => `Unit ${r.unit}, ${r.mw > 0 ? '+' : ''}${r.mw} MW, dust ${r.dust > 0 ? '+' : ''}${r.dust}`,
+  p4: (u, a) => [`Knowing the plants’ output did not help to guess 2025`, `The model learned from the years up to 2024 and then had to tell the dust of each day in 2025, which it had never seen.`, `The weather made the guess ${Math.round(u.weather_better_than_usual.by * 100)}% better than “the usual for this month and hour”. Adding the plants’ output changed it by ${a} (between ${pc(u.plant_adds.range[0])} and +${(u.plant_adds.range[1] * 100).toFixed(0)}%).`],
+  err: 'Average miss, µg/m³. Shorter is better', e: ['The usual', 'Weather', 'Weather and plants'],
+  p5: (s, a, b) => [`${a.name}, ${Math.round(a.km_to_plant)} km away, has ${(a.smog / b.smog).toFixed(1)} times the smog days of ${b.name}, next to the plants`, `Smog days between 2020 and 2025, counted only on the ${s.days.toLocaleString('en')} days when all eleven stations were working. A smog day is above 25 µg/m³.`, `The towns are sorted by distance to the nearest coal plant.`],
+  kmaway: k => `${k} km`,
+  limits: 'What this cannot tell you',
+  lim: (s, m) => [['A small or steady part', `If the plants add the same amount every day, this method cannot see it. A part that moves with their output but is smaller than about ${m} of the dust could be missed too.`],
+    ['Smoke from tall stacks', `Sulphur dioxide should follow the plants, because coal releases it. Only Palaj shows a faint link, the other four stations none, and the highest average is in ${s}, far from the plants. So the plume may pass over the stations, and they cannot clear the plants.`],
+    ['Who burns what', 'Cold days also have more cars and other heating. Nothing here measures chimneys directly. The official inventory names small-scale heating as the largest source of fine dust, and the plants as the largest source of sulphur dioxide.'],
+    ['Ash and coal dust', 'Fine dust is only one kind of pollution. Coarse dust from ash dumps and mines near Obiliq is not tested here.']],
+  dtitle: 'Eleven tests stand between the raw files and this page', dshort: (r, u) => `${r.air.toLocaleString('en')} hourly readings of five pollutants from 12 stations, of which ${u} passed. If a test that matters fails, the page keeps its old data.`,
+  checks: 'What the tests caught', checkshelp: 'Bad readings are marked and set aside. The raw files are never changed.', ok: 'Passed', note: 'Known', bad: 'Failed', caught: 'Caught',
+  sources: 'Sources', scol: ['Source', 'Terms', 'Rows', 'Reaches', 'Last fetched'], complete: 'How complete each station is', completehelp: 'Share of the year’s hours with a usable fine dust reading. The Prishtina station reported nothing for 2017, and 2016 failed its test. The US Embassy’s monitor fills the gap from April 2016.',
+  station: 'Station', foot: 'Fine dust means PM2.5: particles smaller than 2.5 thousandths of a millimetre. 25 µg/m³ is the EU’s limit for a day from 2030, allowed to be passed 18 days a year. Official reports are at ammk-rks.net; live readings are at IQAir and AQICN.',
+  scene: (n, d, x) => `Drawing of the coal plants and ${n} on ${d}. Fine dust ${x}.`
+},
+sq: {
+  day: 'Një ditë', answer: 'Si e di', data: 'Të dhënat', other: 'English',
+  title: 'Është termocentrali apo oxhaqet?',
+  short: 'Rreth Prishtinës dhe Obiliqit, smogu shkon bashkë me ditët e ftohta, kur ngrohen shtëpitë. Nuk gjeta shenjë që shkon bashkë me atë sa fort punojnë termocentralet.',
+  worst: 'Trego ditën më të keqe', nextworst: 'Trego ditën tjetër më të keqe', how: 'Si e di',
+  prev: 'Dita para', next: 'Dita pas', play: 'Luaje ditën', stop: 'Ndal',
+  examples: 'Tri ditë dimri për krahasim:', ex: { clean: 'Termocentralet afër maksimumit, ajër i pastër', low: 'Termocentralet ulët, smog i rëndë', both: 'Termocentralet afër maksimumit, smog i rëndë' },
+  dust: 'Pluhuri i imët', plant: 'Termocentralet', cold: 'Temperatura', wind: 'Era',
+  unit: 'µg/m³', average: 'mesatarja e ditës', at: h => `në orën ${h}:00`,
+  limit: (x, r) => (x >= 25 ? `${(x / 25).toFixed(1)} herë` : 'nën') + ' kufirin ditor të BE-së' + (r <= 50 ? `. ${r == 1 ? 'Dita më e keqe' : `E ${r}-ta ndër ditët më të këqija`} këtu` : ''),
+  nodust: 'pa matje për ditë të plotë', nomw: 'prodhimi për orë publikohet nga gushti 2021', ofmax: x => `${x}% e më të lartit që kanë arritur nga 2021`,
+  km: (k, n) => `${k} km nga ${n}`, to: n => `fryn nga termocentralet drejt: ${n}`, away: n => `nuk fryn nga termocentralet drejt: ${n}`, calm: 'pothuajse pa erë',
+  tagp: k => `Termocentralet, ${k} km larg`, tagc: n => `${n}`, embassy: 'Matje nga ambasada amerikane',
+  homes: t => t < 0 ? 'nën zero' : t < 15 ? 'mjaft ftohtë për të ngrohur shtëpitë' : 'nuk duhet ngrohje',
+  thisday: 'kjo ditë', usual: m => `e zakonshme për ${m}`, line: 'kufiri ditor i BE-së, 25', trace: 'Nga vijnë këta numra',
+  caltitle: n => `Çdo ditë në: ${n}`, calhelp: 'Çdo rresht është një dimër, me janarin në mes. Zgjidh një ditë për ta parë më lart.',
+  smog: 'Ditë me smog', of: (a, b) => `${a} nga ${b}`, none: 'pa matje', rowtip: (a, b) => `${a} ditë mbi 25 µg/m³, nga ${b} të matura`,
+  months: ['janar','shkurt','mars','prill','maj','qershor','korrik','gusht','shtator','tetor','nëntor','dhjetor'],
+  boxtitle: 'Nga vijnë këta numra', close: 'Mbyll',
+  box: d => d.monitor == 'embassy' ? 'Stacioni zyrtar nuk ka matje të përdorshme për këtë ditë, prandaj këto janë nga matësi i ambasadës amerikane, të ruajtura nga OpenAQ.' : 'Këto matje i ka bërë Instituti Hidrometeorologjik i Kosovës dhe i ka publikuar Agjencia Evropiane e Mjedisit. Orët janë korrigjuar për gabimet e orës të shënuara te Të dhënat.',
+  hour: 'Ora', reading: 'Pluhuri i imët, µg/m³', row: 'Rreshti në skedar', file: 'Skedari i papërpunuar', download: 'Shkarko', fetched: 'Marrë më', sum: 'Shuma e kontrollit', plantfile: 'Prodhimi i termocentraleve',
+  atitle: 'Pluhuri ndjek të ftohtin, jo prodhimin e termocentraleve', ashort: 'E kërkova pjesën e termocentraleve në gjashtë mënyra. Të gjitha përveç të fundit përdorin pesë stacionet rreth termocentraleve, nga gushti 2021, kur filloi të publikohet prodhimi për orë, deri në fund të 2025. E fundit i krahason të gjitha qytetet.',
+  tests: ['Shikimi i parë', 'Ndaj ditët', 'Hiqe motin', 'Kur ndalet një bllok', 'Parashiko një vit të ri', 'Afër dhe larg'],
+  p0: (q, n) => [`Në fillim termocentralet duken fajtore`, `Rendit ${n.toLocaleString('en')} ditë sipas prodhimit, dhe çereku me prodhimin më të lartë ka ${(q[3].dust / q[0].dust).toFixed(1)} herë pluhurin e atij më të ulët.`, `Por ato janë edhe ditët e ftohta: ${f1(q[3].temp)} °C kundrejt ${f1(q[0].temp)} °C. Termocentralet punojnë më fort në dimër, kur ngrohen edhe shtëpitë. Hapat tjerë i ndajnë këto të dyja.`],
+  quarter: ['Prodhimi më i ulët', 'I ulët', 'I lartë', 'Prodhimi më i lartë'], q0: 'Pluhuri i imët, µg/m³', deg: t => `${f1(t)} °C`,
+  g: { low: 'Termocentralet më ulët', high: 'Termocentralet më lart', cold: 'Ditë të ftohta', mild: 'Ditë të buta', days: (n, s) => `${s} ditë me smog nga ${n}` },
+  p1: (g, f) => [`Ditët e ftohta janë më të ndotura. Ditët me më shumë rrymë nga qymyri jo.`, `${g.days} ditë dimri, të ndara përgjysmë sipas temperaturës (${f(g.split_temp)} °C) dhe sipas prodhimit (${Math.round(g.split_mw)} MW). Numrat janë mesatarja e pluhurit të imët, në µg/m³.`, `Ditët e ftohta kishin ${f(g.cold_minus_mild.gap)} më shumë (me gjasë mes ${f(g.cold_minus_mild.low)} dhe ${f(g.cold_minus_mild.high)}). Ditët me prodhim më të lartë kishin ${f(-g.high_minus_low.gap)} më pak, që mund të jetë rastësi (mes ${f(-g.high_minus_low.low)} më pak dhe ${f(g.high_minus_low.high)} më shumë).`],
+  p2: (p, c, q) => [`Rreth një e pesta e pluhurit shkon bashkë me të ftohtin`, `Edhe era, shiu dhe ajri i bllokuar e ndryshojnë pluhurin. Një model e mëson ndikimin e tyre nga javë të tjera, e heq, dhe krahason çka mbetet me të ftohtin dhe me prodhimin e termocentraleve.`, `Për termocentralet vlerësimi më i mirë është nën zero, dhe kufiri i sipërm arrin më së shumti ${p}. Mes ${c[0]} dhe ${c[1]} shkon bashkë me të ftohtin.`, `Për të provuar se modeli mund ta shohë ndikimin e termocentraleve, fsheha një ndikim të shpikur në të dhëna. Modeli gjeti ${q} të tij.`],
+  share: 'Pjesa e pluhurit vjetor që shkon bashkë me të', range: 'Vija është kufiri 95%', far: n => `I ftohti, ${n}`, pl: 'Prodhimi', co: 'I ftohti', around: 'rreth termocentraleve',
+  p3: t => [`${t.events} ndalje dhe nisje të papritura, pa ndryshim të qartë në pluhur`, `Ndonjëherë një bllok ndalet ose niset brenda pak orësh, pavarësisht motit. Kjo është gjëja më e afërt me një eksperiment.`, `Për çdo 100 MW pluhuri lëvizi ${f1(t.per_100mw)} µg/m³ (mes ${f1(t.low)} dhe ${f1(t.high)}). Ditët e zakonshme lëvizin aq rastësisht ${Math.round(t.chance * 100)} herë nga 100.`, `Çdo pikë është një ndalje ose nisje. Zgjidh njërën për ta parë ditën.`],
+  tx: 'Ndryshimi i prodhimit, MW', ty: 'Ndryshimi i pluhurit që nuk e shpjegon moti, µg/m³', tdot: r => `Blloku ${r.unit}, ${r.mw > 0 ? '+' : ''}${r.mw} MW, pluhuri ${r.dust > 0 ? '+' : ''}${r.dust}`,
+  p4: (u, a) => [`Prodhimi i termocentraleve nuk ndihmoi për ta parashikuar 2025-n`, `Modeli mësoi nga vitet deri në 2024 dhe pastaj duhej ta tregonte pluhurin e çdo dite të 2025-s, të cilin nuk e kishte parë kurrë.`, `Moti e bëri parashikimin ${Math.round(u.weather_better_than_usual.by * 100)}% më të mirë se “e zakonshmja për këtë muaj dhe orë”. Prodhimi i termocentraleve e ndryshoi për ${a} (mes ${pc(u.plant_adds.range[0])} dhe +${(u.plant_adds.range[1] * 100).toFixed(0)}%).`],
+  err: 'Gabimi mesatar, µg/m³. Më i shkurtër është më mirë', e: ['E zakonshmja', 'Moti', 'Moti dhe termocentralet'],
+  p5: (s, a, b) => [`${a.name}, ${Math.round(a.km_to_plant)} km larg, ka ${(a.smog / b.smog).toFixed(1)} herë më shumë ditë me smog se ${b.name}, afër termocentraleve`, `Ditë me smog nga 2020 deri 2025, të numëruara vetëm në ${s.days.toLocaleString('en')} ditët kur punonin të njëmbëdhjetë stacionet. Dita me smog është mbi 25 µg/m³.`, `Vendet janë të renditura sipas largësisë nga termocentrali më i afërt.`],
+  kmaway: k => `${k} km`,
+  limits: 'Çka nuk mund të tregojë kjo',
+  lim: (s, m) => [['Një pjesë e vogël ose e pandryshueshme', `Nëse termocentralet shtojnë çdo ditë njësoj, kjo metodë nuk e sheh. Mund t’i ikë edhe një pjesë që lëviz me prodhimin, por është më e vogël se rreth ${m} e pluhurit.`],
+    ['Tymi nga oxhaqet e larta', `Dioksidi i squfurit do të duhej t’i ndiqte termocentralet, sepse e lëshon qymyri. Vetëm Palaj tregon një lidhje të dobët, katër stacionet tjera asnjë, dhe mesatarja më e lartë është në qytetin ${s}, larg termocentraleve. Pra tymi mund të kalojë mbi stacionet, dhe ato nuk mund t’i shfajësojnë termocentralet.`],
+    ['Kush çka djeg', 'Në ditët e ftohta ka edhe më shumë vetura dhe ngrohje tjetër. Asgjë këtu nuk i mat oxhaqet drejtpërdrejt. Inventari zyrtar e quan ngrohjen e vogël burimin më të madh të pluhurit të imët, dhe termocentralet burimin më të madh të dioksidit të squfurit.'],
+    ['Hiri dhe pluhuri i qymyrit', 'Pluhuri i imët është vetëm një lloj ndotjeje. Pluhuri i trashë nga deponitë e hirit dhe minierat afër Obiliqit nuk është testuar këtu.']],
+  dtitle: 'Njëmbëdhjetë teste mes skedarëve të papërpunuar dhe kësaj faqeje', dshort: (r, u) => `${r.air.toLocaleString('en')} matje për orë të pesë ndotësve nga 12 stacione, prej të cilave kaluan ${u}. Nëse dështon një test i rëndësishëm, faqja i mban të dhënat e vjetra.`,
+  checks: 'Çka kapën testet', checkshelp: 'Matjet e këqija shënohen dhe lihen anash. Skedarët e papërpunuar nuk ndryshohen kurrë.', ok: 'Kaloi', note: 'E njohur', bad: 'Dështoi', caught: 'Kapi',
+  sources: 'Burimet', scol: ['Burimi', 'Kushtet', 'Rreshta', 'Mbulon', 'Marrë së fundi'], complete: 'Sa i plotë është çdo stacion', completehelp: 'Pjesa e orëve të vitit me matje të përdorshme të pluhurit të imët. Stacioni i Prishtinës nuk ka raportuar asgjë për 2017, dhe 2016 e dështoi testin. Matësi i ambasadës amerikane e mbush zbrazëtirën nga prilli 2016.',
+  station: 'Stacioni', foot: 'Pluhuri i imët është PM2.5: grimca më të vogla se 2.5 të mijtat e milimetrit. 25 µg/m³ është kufiri i BE-së për një ditë nga 2030, që lejohet të kalohet 18 ditë në vit. Raportet zyrtare janë në ammk-rks.net; matjet e drejtpërdrejta janë te IQAir dhe AQICN.',
+  scene: (n, d, x) => `Vizatim i termocentraleve dhe: ${n}, më ${d}. Pluhuri i imët ${x}.`
+}};
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const COLOR = { plant: css('--plant'), cold: css('--cold'), dust: css('--dust'), ink: css('--ink'), soft: css('--soft'), line: css('--line'), page: css('--page') };
+const STEPS = [[10, css('--d0')], [25, css('--d1')], [50, css('--d2')], [100, css('--d3')], [1e9, css('--d4')]], shade = v => STEPS.find(s => v <= s[0])[1];
+let lang = localStorage.lang == 'sq' ? 'sq' : 'en', L = T[lang], M, Y, D, S, hour = null, worstAt = -1, timer = null, test = 0, view = 'day';
+const f1 = x => (Math.round(x * 10) / 10).toFixed(1).replace('-', '−'), get = u => fetch(u).then(r => { if (!r.ok) throw Error(u); return r.json() });
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const nice = d => { const [y, m, n] = d.split('-').map(Number); return `${n} ${L.months[m - 1]} ${y}` };
+const shift = (d, n) => new Date(Date.parse(d + 'T12:00Z') + n * 864e5).toISOString().slice(0, 10);
+const place = c => M.stations.find(s => s.code == c);
+
+/* tooltip */
+const tip = $('#tip');
+function showTip(e, text) { tip.textContent = text; tip.style.display = 'block'; const r = tip.getBoundingClientRect(); tip.style.left = Math.max(6, Math.min(innerWidth - r.width - 6, e.clientX + 14)) + 'px'; tip.style.top = (e.clientY - r.height - 12 < 4 ? e.clientY + 18 : e.clientY - r.height - 12) + 'px' }
+const hideTip = () => tip.style.display = 'none';
+addEventListener('pointermove', e => { const t = e.target.closest?.('[data-tip]'); if (t) showTip(e, t.dataset.tip); else if (e.target.id != 'cal') hideTip() });
+
+/* --- the picture ------------------------------------------------------------------------------ */
+const cv = $('#scene'), cx = cv.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let now = { dust: 0, cold: 0, mw: 0, lean: 0, light: 1, scale: 1 }, want = { ...now };
+const mix = (a, b, t) => a + (b - a) * t, rgb = (a, b, t) => `rgb(${a.map((x, i) => Math.round(mix(x, b[i], t)))})`;
+const SOFT = {};
+function soft(color) {
+  if (SOFT[color]) return SOFT[color];
+  const c = document.createElement('canvas'), n = c.width = c.height = 128, k = c.getContext('2d'), g = k.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2), a = o => color + Math.round(o * 255).toString(16).padStart(2, '0');
+  g.addColorStop(0, a(1)); g.addColorStop(.5, a(.8)); g.addColorStop(.8, a(.25)); g.addColorStop(1, a(0)); k.fillStyle = g; k.fillRect(0, 0, n, n);
+  return SOFT[color] = c;
+}
+function puffs(x, y, n, size, reach, rise, lean, color, strength, t, seed) {
+  if (strength < .02) return;
+  for (let i = 0; i < n; i++) {
+    const a = ((t * .05 + i / n + seed) % 1), px = x + lean * reach * a ** 1.3 + Math.sin(i * 7.3 + seed * 9) * size * .5 * a, py = y - rise * a ** .75, r = size * (.35 + 1.5 * a);
+    cx.globalAlpha = Math.min(.85, strength * .95) * Math.sin(Math.PI * Math.min(1, a * 1.02 + .06)) ** .8;
+    cx.drawImage(soft(color), px - r * 1.25, py - r * 1.25, r * 2.5, r * 2.5);
+  }
+  cx.globalAlpha = 1;
+}
+function hills(w, y, amp, seed, color) { cx.fillStyle = color; cx.beginPath(); cx.moveTo(0, 2000); for (let x = 0; x <= w + 12; x += 12) cx.lineTo(x, y - amp * (.55 + .3 * Math.sin(x / 190 + seed) + .15 * Math.sin(x / 71 + seed * 2))); cx.lineTo(w + 12, 2000); cx.fill() }
+function haze(w, h, k) { const g = cx.createLinearGradient(0, 0, 0, h); const o = Math.min(.93, 1 - Math.exp(-now.dust * k)), c = rgb([92, 77, 50], [196, 158, 88], .35 + .65 * now.light).slice(4, -1); g.addColorStop(0, `rgba(${c},${o * .45})`); g.addColorStop(.45, `rgba(${c},${o * .85})`); g.addColorStop(1, `rgba(${c},${o})`); cx.fillStyle = g; cx.fillRect(0, 0, w, h) }
+function plant(x, y, u, t) {
+  const body = rgb([32, 34, 44], [84, 90, 99], now.light), dark = rgb([24, 26, 34], [66, 71, 80], now.light), B = (a, b, c, d, f) => { cx.fillStyle = f || body; cx.fillRect(x + a * u, y - (b + d) * u, c * u, d * u) };
+  const p = Math.max(0, now.mw) / 1000, stacks = [[70, 232], [214, 200], [262, 200]];
+  for (const [i, [sx, sh]] of stacks.entries()) puffs(x + (sx + 7) * u, y - sh * u, 34, 30 * u * (.55 + p * .8), 460 * u, 62 * u, now.lean, COLOR.plant, p * 1.05, t, i * .31);
+  const tower = (a, wd, ht) => { cx.fillStyle = body; cx.beginPath(); cx.moveTo(x + a * u, y); cx.quadraticCurveTo(x + (a + wd * .24) * u, y - ht * .6 * u, x + (a + wd * .15) * u, y - ht * u); cx.lineTo(x + (a + wd * .85) * u, y - ht * u); cx.quadraticCurveTo(x + (a + wd * .76) * u, y - ht * .6 * u, x + (a + wd) * u, y); cx.fill() };
+  tower(300, 92, 112); tower(378, 92, 112); tower(-34, 84, 100);
+  B(56, 0, 140, 92, dark); B(196, 0, 96, 74, dark); B(92, 92, 60, 24, dark);
+  for (const [sx, sh] of stacks) { cx.fillStyle = body; cx.beginPath(); cx.moveTo(x + sx * u, y); cx.lineTo(x + (sx + 3) * u, y - sh * u); cx.lineTo(x + (sx + 11) * u, y - sh * u); cx.lineTo(x + (sx + 15) * u, y); cx.fill(); cx.fillStyle = COLOR.plant; for (const k of [.985, .9, .815]) cx.fillRect(x + (sx + 2.4) * u, y - sh * k * u, 9.4 * u, sh * .035 * u) }
+  if (now.light < .5) { cx.fillStyle = '#f2d58b'; for (let i = 0; i < 9; i++) cx.fillRect(x + (66 + i * 14) * u, y - (30 + (i % 3) * 18) * u, 5 * u, 4 * u) }
+}
+const HOUSES = [[0, 58, 44, 'h'], [64, 50, 38, 'h'], [120, 62, 132, 'b'], [188, 60, 46, 'h'], [254, 54, 168, 'b'], [314, 64, 50, 'h'], [384, 52, 40, 'h'], [442, 66, 118, 'b'], [514, 60, 46, 'h']];
+function town(right, y, u, room, t) {
+  let list = HOUSES; while (list.length > 3 && (list.at(-1)[0] + list.at(-1)[1]) * u > room) list = list.slice(0, -1);
+  const x0 = right - (list.at(-1)[0] + list.at(-1)[1]) * u, wall = [[214, 206, 192], [226, 220, 210], [200, 196, 188]], c = Math.max(0, Math.min(1, now.cold / 20));
+  let k = 0;
+  for (const [i, [hx, w, ht, kind]] of list.entries()) if (kind == 'h') { const cxp = x0 + (hx + w * .7) * u, seed = i * .23; if (c > k * .1) puffs(cxp + 4 * u, y - (ht + 30) * u, 13, 11 * u * (.6 + c * .7), 120 * u, 70 * u, now.lean * .8 + .05, COLOR.cold, .25 + c * .85, t * 1.7, seed); k++ }
+  for (const [i, [hx, w, ht, kind]] of list.entries()) {
+    const X = x0 + hx * u; cx.fillStyle = rgb([44, 46, 56], wall[i % 3], now.light); cx.fillRect(X, y - ht * u, w * u, ht * u + 2);
+    if (kind == 'h') { cx.fillStyle = rgb([36, 34, 42], [116, 84, 72], now.light); cx.fillRect(X + (w * .7) * u, y - (ht + 30) * u, 8 * u, 24 * u); cx.beginPath(); cx.moveTo(X - 5 * u, y - ht * u + 1); cx.lineTo(X + w / 2 * u, y - (ht + 24) * u); cx.lineTo(X + (w + 5) * u, y - ht * u + 1); cx.fill() }
+    else { cx.fillStyle = rgb([34, 36, 44], [150, 146, 140], now.light); cx.fillRect(X - 2 * u, y - (ht + 4) * u, (w + 4) * u, 5 * u) }
+    const rows = kind == 'h' ? 1 : Math.floor(ht / 21), cols = kind == 'h' ? 2 : 3;
+    for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) { const lit = now.light < .55 && (r * 7 + q * 5 + i * 3) % 4 != 0; cx.fillStyle = lit ? '#f4cf7a' : rgb([58, 62, 74], [122, 138, 148], now.light); cx.fillRect(X + (w * (q + .5) / cols - 5) * u, y - (kind == 'h' ? ht * .68 : ht - 12 - r * 21) * u, 10 * u, 11 * u) }
+  }
+}
+function draw(ms) {
+  const w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(2, devicePixelRatio || 1), t = still ? 8 : ms / 1000;
+  if (!w) return;
+  if (cv.width != Math.round(w * dpr) || cv.height != Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr) }
+  for (const k in now) now[k] = still ? want[k] : mix(now[k], want[k], .07);
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const g = cx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, rgb([22, 28, 42], [158, 188, 202], now.light)); g.addColorStop(1, rgb([52, 60, 78], [222, 231, 232], now.light)); cx.fillStyle = g; cx.fillRect(0, 0, w, h);
+  const u = Math.min(1.15, h / 400), narrow = w < 700, edge = Math.max(narrow ? 18 : 40, (w - 1200) / 2 + 28), pu = u * now.scale * (narrow ? .62 : 1), base = h * mix(.7, .84, (now.scale - .3) / .7);
+  hills(w, h * .72, h * .26, 1.2, rgb([36, 43, 58], [152, 172, 178], now.light)); haze(w, h, .011);
+  hills(w, h * .8, h * .13, 4, rgb([32, 38, 48], [128, 147, 144], now.light));
+  plant(edge + 34 * pu, base, pu, t); haze(w, h, .0085);
+  hills(w, h * .92, h * .085, 2.4, rgb([28, 33, 38], [112, 127, 112], now.light));
+  town(w - edge, h * .885, u * (narrow ? .72 : 1), w * (narrow ? .56 : .46), t); haze(w, h, .0045);
+}
+(function loop(ms) { if (view == 'day' && !document.hidden) draw(ms || 0); if (!still) requestAnimationFrame(loop); else setTimeout(() => loop(0), 200) })();
+
+/* --- one day ---------------------------------------------------------------------------------- */
+const bearing = s => { const P = [42.685, 21.07], y = (s.lon - P[1]) * .736, x = s.lat - P[0]; return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360 };
+function toward(from) { if (from == null) return 0; return Math.cos(((from + 180) - bearing(S)) * Math.PI / 180) }
+const avg = a => { a = a.filter(x => x != null); return a.length ? a.reduce((x, y) => x + y) / a.length : null };
+function setScene() {
+  const at = k => hour == null ? null : D[k][hour], dust = hour == null ? D.dust ?? avg(D.hours) : at('hours'), temp = hour == null ? D.temp : at('hours_temp'), mw = hour == null ? D.mw : at('hours_mw');
+  let wind = hour == null ? D.wind : at('hours_wind'), from = at('hours_from');
+  if (hour == null) { const r = D.hours_from.map((x, i) => [x, D.hours_wind[i]]).filter(x => x[0] != null), sx = r.reduce((s, x) => s + Math.sin(x[0] * Math.PI / 180) * x[1], 0), cy = r.reduce((s, x) => s + Math.cos(x[0] * Math.PI / 180) * x[1], 0); from = r.length ? (Math.atan2(sx, cy) * 180 / Math.PI + 360) % 360 : null }
+  const month = +D.date.slice(5, 7) + D.date.slice(8) / 30, half = 6 + 1.6 * -Math.cos((month - .3) / 12 * 2 * Math.PI), light = hour == null ? 1 : Math.max(0, Math.min(1, (half - Math.abs(hour - 12.3)) / 1.6 + .5));
+  want = { dust: dust ?? 0, cold: temp == null ? 0 : Math.max(0, 15 - temp), mw: mw ?? 0, lean: (wind == null ? 0 : Math.sign(toward(from)) * Math.min(1.25, wind / 24 * (.35 + .65 * Math.abs(toward(from))))), light, scale: Math.max(.34, 1 - S.km_to_plant / 58) };
+  const when = hour == null ? L.average : L.at(hour), max = Math.max(...Object.values(Y.mw));
+  const calm = wind != null && wind < 6, dir = from == null ? '' : `<svg viewBox="-10 -10 20 20" style="width:26px;height:26px;display:inline-block;vertical-align:-3px;margin-left:8px" aria-hidden="true"><g transform="rotate(${from + 180})"><path d="M0 8V-7M-5 -2L0 -8L5 -2" fill="none" stroke="${COLOR.ink}" stroke-width="2"/></g></svg>`;
+  $('#facts').innerHTML = [
+    [COLOR.dust, L.dust, dust == null ? '–' : `${Math.round(dust)} <small>${L.unit}</small>`, dust == null ? L.nodust : hour == null ? (D.dust == null ? L.nodust : L.limit(D.dust, D.rank) + (D.monitor == 'embassy' ? '. ' + L.embassy : '')) : when],
+    [COLOR.plant, L.plant, mw == null ? '–' : `${Math.round(mw)} <small>MW</small>`, mw == null ? L.nomw : hour == null ? L.ofmax(Math.round(mw / max * 100)) : when],
+    [COLOR.cold, L.cold, temp == null ? '–' : `${f1(temp)} <small>°C</small>`, temp == null ? '' : L.homes(temp)],
+    [null, L.wind, wind == null ? '–' : `${Math.round(wind)} <small>km/h</small>${dir}`, wind == null ? '' : calm ? L.calm : toward(from) > .7 ? L.to(S.name) : L.away(S.name)]
+  ].map(([c, k, v, n]) => `<div class="fact"><span class="key">${c ? `<i style="background:${c}"></i>` : ''}${k}</span><b>${v}</b><span class="note">${esc(n)}</span></div>`).join('');
+  $('#tagp').textContent = L.tagp(S.km_to_plant); $('#tagc').textContent = L.tagc(S.name);
+  const nar = innerWidth < 700, e = Math.max(nar ? 10 : 40, (innerWidth - 1200) / 2 + 28);
+  $('#tagp').style.cssText = `left:${e}px;bottom:10px`; $('#tagc').style.cssText = `right:${e}px;bottom:10px`; if (nar) $('#tagp').style.bottom = '46px';
+  cv.setAttribute('aria-label', L.scene(S.name, nice(D.date), dust == null ? '–' : Math.round(dust) + ' ' + L.unit));
+}
+function drawHours() {
+  const w = $('#hours').clientWidth, left = w < 600 ? 34 : 118, rt = 6, bw = (w - left - rt) / 24, x = h => left + h * bw, H = 268, top = Math.max(30, ...D.hours.filter(v => v != null), ...D.usual.filter(v => v != null)) * 1.06, y = v => 150 - v / top * 138, small = w < 600;
+  let s = '';
+  const ticks = [0, 25, ...(top > 420 ? [200, 400] : top > 210 ? [100, 200] : top > 110 ? [50, 100] : top > 55 ? [50] : [])];
+  for (const v of ticks) s += `<line x1="${left}" x2="${w - rt}" y1="${y(v)}" y2="${y(v)}" stroke="${COLOR.line}"/><text x="${left - 7}" y="${y(v) + 5}" text-anchor="end">${v}</text>`;
+  if (!small) s += `<text class="strong" x="0" y="${y(top) + 14}">${L.dust}</text><text x="0" y="${y(top) + 31}">${L.unit}</text>`;
+  D.hours.forEach((v, h) => { if (v != null) { const hh = Math.max(1.5, y(0) - y(v)), r = Math.min(4, hh, bw / 3); s += `<path d="M${x(h) + 1} ${y(0)}v${-hh + r}q0 ${-r} ${r} ${-r}h${bw - 2 - 2 * r}q${r} 0 ${r} ${r}v${hh - r}z" fill="${COLOR.dust}" ${hour != null && hour != h ? 'opacity=".45"' : ''}/>` } });
+  s += `<line x1="${left}" x2="${w - rt}" y1="${y(25)}" y2="${y(25)}" stroke="${COLOR.page}" stroke-width="4"/><line x1="${left}" x2="${w - rt}" y1="${y(25)}" y2="${y(25)}" stroke="${COLOR.ink}" stroke-width="2" stroke-dasharray="2 4"/>`;
+  let p = ''; D.usual.forEach((v, h) => { if (v != null) p += `${p ? 'L' : 'M'}${x(h) + bw / 2} ${y(v)}` }); s += `<path d="${p}" fill="none" stroke="${COLOR.page}" stroke-width="5"/><path d="${p}" fill="none" stroke="${COLOR.ink}" stroke-width="2"/>`;
+  const row = (vals, y0, h, color, label, lo, hi, unit) => { const has = vals.filter(v => v != null); s += `<text class="strong" x="0" y="${y0 + h / 2 + (small ? -h / 2 - 3 : 5)}">${label}</text>`; if (!has.length) { s += `<text x="${left + 6}" y="${y0 + h / 2 + 5}">${color == COLOR.plant ? L.nomw : '–'}</text>`; return } const yy = v => y0 + h - (v - lo) / (hi - lo) * h; let q = ''; vals.forEach((v, i) => { if (v != null) q += `${q ? 'L' : 'M'}${x(i) + bw / 2} ${yy(v)}` }); s += `<path d="${q}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"/>`; const hi_ = Math.max(...has), lo_ = Math.min(...has), i1 = vals.indexOf(hi_), i0 = vals.indexOf(lo_); if (!small) s += `<text x="${Math.min(w - 40, x(i1) + bw / 2)}" y="${yy(hi_) - 6}" text-anchor="middle">${Math.round(hi_)}${unit}</text>${Math.abs(i1 - i0) > 2 ? `<text x="${Math.min(w - 40, x(i0) + bw / 2)}" y="${yy(lo_) + 16}" text-anchor="middle">${Math.round(lo_)}${unit}</text>` : ''}` };
+  const tt = D.hours_temp.filter(v => v != null);
+  row(D.hours_temp, 178, 26, COLOR.cold, L.cold, Math.min(...tt, 0) - 1, Math.max(...tt, 5) + 1, '°'); row(D.hours_mw, 232, 24, COLOR.plant, L.plant, 0, 1000, '');
+  if (hour != null) s += `<line x1="${x(hour) + bw / 2}" x2="${x(hour) + bw / 2}" y1="8" y2="${H}" stroke="${COLOR.ink}" stroke-opacity=".5"/>`;
+  for (let h = 0; h < 24; h += small ? 6 : 3) s += `<text x="${x(h) + bw / 2}" y="${H + 20}" text-anchor="middle">${h}:00</text>`;
+  D.hours.forEach((v, h) => { const parts = [`${h}:00`, `${L.dust} ${v == null ? '–' : Math.round(v) + ' ' + L.unit}`, `${L.plant} ${D.hours_mw[h] == null ? '–' : D.hours_mw[h] + ' MW'}`, `${L.cold} ${D.hours_temp[h] == null ? '–' : f1(D.hours_temp[h]) + ' °C'}`]; s += `<rect data-h="${h}" data-tip="${esc(parts.join(', '))}" x="${x(h)}" y="0" width="${bw}" height="${H}" fill="transparent" style="cursor:pointer"/>` });
+  $('#hours').innerHTML = `<svg viewBox="0 0 ${w} ${H + 28}" height="${H + 28}" role="img" aria-label="${L.dust}, ${nice(D.date)}">${s}</svg>`;
+  $('#hourkey').innerHTML = `<b>${nice(D.date)}</b><span><i style="background:${COLOR.dust}"></i>${L.thisday}</span><span><i class="dash"></i>${L.usual(L.months[+D.date.slice(5, 7) - 1])}</span><span><i class="dash" style="border-top-style:dotted"></i>${L.line}</span>` + (D.monitor == 'embassy' ? `<span>${L.embassy}</span>` : '');
+}
+$('#hours').addEventListener('click', e => { const h = e.target.dataset?.h; if (h != null) { stop(); hour = hour == +h ? null : +h; setScene(); drawHours() } });
+
+/* --- ten winters ------------------------------------------------------------------------------ */
+const cal = $('#cal'); let cells = null;
+function drawCal() {
+  const w = cal.clientWidth, dpr = devicePixelRatio || 1, narrow = w < 700, dates = Object.keys(Y.dust), y0 = +dates[0].slice(0, 4) - (dates[0].slice(5) < '07-01' ? 1 : 0), last = dates.at(-1), y1 = +last.slice(0, 4) - (last.slice(5) < '07-01' ? 1 : 0);
+  const from = narrow ? '10-01' : '07-01', span = narrow ? 182 : 366, left = 62, right = narrow ? 58 : 104, rowh = narrow ? 24 : 26, H = (y1 - y0 + 1) * rowh + 30, cw = (w - left - right) / span, c = cal.getContext('2d');
+  cal.style.height = H + 'px'; cal.width = w * dpr; cal.height = H * dpr; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, H); c.font = '14px Overpass'; c.textBaseline = 'middle';
+  cells = { left, cw, rowh, y0, y1, from, span, right, w, sums: [] };
+  for (let y = y0; y <= y1; y++) {
+    const t = 24 + (y - y0) * rowh; let smog = 0, n = 0;
+    c.fillStyle = COLOR.soft; c.textAlign = 'left'; c.fillText(`${y}/${String(y + 1).slice(2)}`, 0, t + rowh / 2);
+    for (let i = 0; i < 366; i++) { const d = shift(`${y}-07-01`, i); if (d >= `${y + 1}-07-01`) break; const v = Y.dust[d]; if (v != null) { n++; if (v > 25) smog++ } }
+    for (let i = 0; i < span; i++) {
+      const d = shift(`${y}-${from}`, i); if (d >= `${y + 1}-07-01`) break; const v = Y.dust[d], x = left + i * cw;
+      if (v == null) { if (d >= dates[0] && d <= last && i % 4 == 0) { c.strokeStyle = '#b9c2c2'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, t + rowh - 3); c.lineTo(x + Math.min(8, 4 * cw), t + 2); c.stroke() } continue }
+      c.fillStyle = shade(v); c.fillRect(x, t + 1, cw + .35, rowh - 3);
+      if (d == D.date) cells.sel = [x, t];
+    }
+    cells.sums.push([smog, n]); c.fillStyle = COLOR.ink; c.textAlign = 'right'; c.fillText(narrow ? smog : L.of(smog, n), w, t + rowh / 2);
+  }
+  if (cells.sel && D.date >= '') { const [x, t] = cells.sel; c.strokeStyle = COLOR.ink; c.lineWidth = 2.5; c.strokeRect(x - 2.5, t - 1, Math.max(cw, 2) + 5, rowh + 1) }
+  c.fillStyle = COLOR.soft; c.textAlign = 'left';
+  for (let m = 0; m < (narrow ? 6 : 12); m++) { const mm = ((narrow ? 9 : 6) + m) % 12, d = `${mm < 6 ? 2002 : 2001}-${String(mm + 1).padStart(2, '0')}-01`, i = (Date.parse(d) - Date.parse(`2001-${from}`)) / 864e5; c.fillText(L.months[mm].slice(0, 3), left + i * cw, 10) }
+  c.textAlign = 'right'; c.fillStyle = COLOR.ink; c.fillText(narrow ? '>25' : L.smog, w, 10);
+  cal.setAttribute('aria-label', L.caltitle(S.name));
+  $('#caltitle').textContent = L.caltitle(S.name);
+  $('#calkey').innerHTML = [...STEPS.map(([v, c], i) => `<span><i style="background:${c}"></i>${i == 0 ? '0–10' : i == 4 ? '100+' : `${STEPS[i - 1][0]}–${v}`}</span>`), `<span><i class="none"></i>${L.none}</span>`].join('');
+}
+function calAt(e) { const r = cal.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, k = Math.floor((y - 24) / cells.rowh), i = Math.floor((x - cells.left) / cells.cw); if (k < 0 || k > cells.y1 - cells.y0) return null; if (x > cells.w - cells.right) return { sum: cells.sums[k] }; if (i < 0 || i >= cells.span) return null; return { date: shift(`${cells.y0 + k}-${cells.from}`, i) } }
+cal.addEventListener('pointermove', e => { const a = calAt(e); if (!a) return hideTip(); if (a.sum) return showTip(e, L.rowtip(...a.sum)); const v = Y.dust[a.date]; showTip(e, `${nice(a.date)}: ${v == null ? L.none : Math.round(v) + ' ' + L.unit}`) });
+cal.addEventListener('pointerleave', hideTip);
+cal.addEventListener('click', e => { const a = calAt(e); if (a?.date && Y.dust[a.date] != null) { worstAt = -1; go(a.date); $('.scene').scrollIntoView({ behavior: still ? 'auto' : 'smooth' }) } });
+
+/* --- moving around ---------------------------------------------------------------------------- */
+const winter = d => ['11', '12', '01', '02', '03'].includes(d.slice(5, 7)), SINCE = '2021-08-23';
+function example(kind) {
+  const d = Object.keys(Y.dust).filter(d => d >= SINCE && winter(d) && Y.mw[d] != null), m = d.map(x => Y.mw[x]).sort((a, b) => a - b), hi = m[Math.floor(m.length * .8)], lo = m[Math.floor(m.length * .2)];
+  const pick = d.filter(x => kind == 'low' ? Y.mw[x] <= lo : Y.mw[x] >= hi).sort((a, b) => Y.dust[a] - Y.dust[b]); return kind == 'clean' ? pick[0] : pick.at(-1);
+}
+const worst = () => Object.entries(Y.dust).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+function stop() { clearInterval(timer); timer = null; $('#play').textContent = L.play }
+function play() { if (timer) { stop(); hour = null; setScene(); drawHours(); return } hour = 0; $('#play').textContent = L.stop; const step = () => { setScene(); drawHours() }; step(); timer = setInterval(() => { if (++hour > 23) { stop(); hour = null } step() }, 650) }
+function go(date) { location.hash = `day/${S.code}/${date}` }
+async function showDay(code, date) {
+  stop();
+  if (!S || S.code != code || !Y) { S = place(code); Y = await get('/api/years?station=' + code); worstAt = -1 }
+  if (!date) { const d = Object.entries(Y.dust).filter(x => x[0] >= SINCE).sort((a, b) => b[1] - a[1])[0]; date = d ? d[0] : worst()[0] }
+  D = await get(`/api/day?station=${code}&date=${date}`); hour = null; paintDay();
+}
+function paintDay() {
+  $('#station').value = S.code; $('#date').textContent = nice(D.date); $('#worst').textContent = worstAt >= 0 ? L.nextworst : L.worst;
+  $('#prev').disabled = shift(D.date, -1) < Object.keys(Y.dust)[0]; $('#next').disabled = shift(D.date, 1) > Object.keys(Y.dust).at(-1);
+  setScene(); drawHours(); drawCal();
+}
+$('#worst').onclick = () => { worstAt++; go(worst()[worstAt]) };
+$('#prev').onclick = () => go(shift(D.date, -1)); $('#next').onclick = () => go(shift(D.date, 1)); $('#play').onclick = play;
+$('#station').onchange = e => { location.hash = `day/${e.target.value}` };
+$$('[data-ex]').forEach(b => b.onclick = () => { worstAt = -1; go(example(b.dataset.ex)) });
+$$('[data-go]').forEach(b => b.onclick = () => location.hash = b.dataset.go);
+$$('nav button').forEach(b => b.onclick = () => location.hash = b.dataset.view == 'day' && S && D ? `day/${S.code}/${D.date}` : b.dataset.view);
+$('#trace').onclick = () => {
+  $('#boxtitle').textContent = L.boxtitle; $('#close').textContent = L.close;
+  const file = (f, n) => `<p class="small" style="margin-top:12px"><b>${n}:</b> <a href="${esc(f.url)}">${esc(f.name)}</a><br><span class="soft">${L.fetched} ${f.fetched.slice(0, 10)}. ${L.sum} <span class="hash">${f.sha256.slice(0, 16)}</span></span></p>`;
+  $('#boxbody').innerHTML = `<p>${L.box(D)}</p>${D.files.map(f => file(f, L.file)).join('')}${D.plant_file ? file(D.plant_file, L.plantfile) : ''}<table style="margin-top:16px"><tr><th>${L.hour}</th><th class="n">${L.reading}</th><th class="n">${L.row}</th></tr>${D.hours.map((v, h) => `<tr><td>${h}:00</td><td class="n">${v == null ? '–' : f1(v)}</td><td class="n">${D.rows[h] == null ? '–' : D.rows[h].toLocaleString('en')}</td></tr>`).join('')}</table>`;
+  $('#box').showModal();
+};
+$('#close').onclick = () => $('#box').close(); $('#box').onclick = e => { if (e.target.id == 'box') $('#box').close() };
+
+/* --- how I know ------------------------------------------------------------------------------- */
+const pc = x => (x < 0 ? '−' : '') + Math.abs(Math.round(x * 100)) + '%';
+function rowsChart(rows, opt) {   // horizontal bars from zero, or a dot with its range
+  const w = Math.max(280, Math.min(760, $('#panel').clientWidth * (innerWidth > 860 ? .58 : 1) - 34)), left = opt.left(w), rh = opt.rh || 34, H = rows.length * rh + 34, x = v => left + (v - opt.lo) / (opt.hi - opt.lo) * (w - left - 44); let s = '';
+  for (const v of opt.ticks) s += `<line x1="${x(v)}" x2="${x(v)}" y1="0" y2="${rows.length * rh}" stroke="${v == 0 ? COLOR.ink : COLOR.line}"/><text x="${x(v)}" y="${rows.length * rh + 18}" text-anchor="middle">${opt.f(v)}</text>`;
+  rows.forEach((r, i) => { const y = i * rh + rh / 2; s += `<text class="${r.strong ? 'strong' : ''}" x="0" y="${y + 5}" style="fill:${COLOR.ink}">${esc(r.name)}</text>`;
+    if (r.low != null) s += `<line x1="${x(r.low)}" x2="${x(r.high)}" y1="${y}" y2="${y}" stroke="${r.color}" stroke-width="${r.strong ? 5 : 3}" stroke-linecap="round"/><circle cx="${x(r.v)}" cy="${y}" r="${r.strong ? 8 : 6}" fill="${r.color}" stroke="#fbfcfb" stroke-width="2"/>`;
+    else s += `<path d="M${x(0)} ${y - 8}h${x(r.v) - x(0) - 4}q4 0 4 4v8q0 4 -4 4h${-(x(r.v) - x(0) - 4)}z" fill="${r.color}"/><text class="strong" x="${x(r.v) + 7}" y="${y + 5}">${opt.v(r.v)}${r.note ? `<tspan style="fill:${COLOR.cold}" dx="8">${r.note}</tspan>` : ''}</text>`;
+    s += `<rect x="0" y="${i * rh}" width="${w}" height="${rh}" fill="transparent" data-tip="${esc(r.tip)}"/>` });
+  return `<svg viewBox="0 0 ${w} ${H}" height="${H}" role="img">${s}</svg>`;
+}
+const words = a => `<h2>${esc(a[0])}</h2>` + a.slice(1).map(p => `<p>${esc(p)}</p>`).join('');
+const PANELS = [
+  () => { const a = M.simple.first, q = a.quarters; return [words(L.p0(q, a.days)), `<h3 style="margin-bottom:12px">${L.q0}</h3>` + rowsChart(q.map((r, i) => ({ name: `${L.quarter[i]}, ${Math.round(r.mw)} MW`, color: COLOR.dust, v: r.dust, note: L.deg(r.temp), tip: `${Math.round(r.mw)} MW: ${f1(r.dust)} µg/m³, ${L.deg(r.temp)}` })), { left: w => w < 480 ? 178 : 220, lo: 0, hi: 24, ticks: [0, 10, 20], f: v => v, v: f1, rh: 48 })] },
+  () => { const g = M.simple.grid, c = (cold, high) => { const x = g.cells.find(c => c.cold == cold && c.high == high), k = (x.dust - 15) / 14; return `<div class="cell" style="background:color-mix(in srgb, ${COLOR.dust} ${Math.round(18 + k * 50)}%, #fbfcfb)"><b>${f1(x.dust)}</b><span>${L.g.days(x.days, x.smog_days)}</span></div>` };
+    return [words(L.p1(g, x => f1(x))), `<div class="grid4"><div></div><div class="col" style="border-top:5px solid ${COLOR.plant};opacity:.99">${L.g.low}<br><span class="soft small">${Math.round((g.cells[0].mw + g.cells[2].mw) / 2)} MW</span></div><div class="col" style="border-top:5px solid ${COLOR.plant}">${L.g.high}<br><span class="soft small">${Math.round((g.cells[1].mw + g.cells[3].mw) / 2)} MW</span></div><div class="row">${L.g.cold}<br><span class="soft small">${f1((g.cells[0].temp + g.cells[1].temp) / 2)} °C</span></div>${c(true, false)}${c(true, true)}<div class="row">${L.g.mild}<br><span class="soft small">${f1((g.cells[2].temp + g.cells[3].temp) / 2)} °C</span></div>${c(false, false)}${c(false, true)}</div>`] },
+  () => { const p = M.effects.plant['All five']['24h'], c = M.effects.season['All five'], row = (e, name, color, strong) => ({ name, color, strong, v: e.share_slope, low: e.share_low, high: e.share_high, tip: `${name}: ${pc(e.share_slope)} (${pc(e.share_low)} – ${pc(e.share_high)})` });
+    const far = ['gjilan', 'peja', 'prizren', 'mitrovica'].map(k => row(M.effects.season[k], L.far(M.stations.find(s => s.place == k).name), COLOR.cold));
+    return [words(L.p2(pc(p.share_high), [pc(c.share_low), pc(c.share_high)], pc(M.planted.recovered))), `<h3>${L.share}</h3><p class="soft small" style="margin-bottom:12px">${L.range}</p>` + rowsChart([row(p, `${L.pl}, ${L.around}`, COLOR.plant, 1), row(c, `${L.co}, ${L.around}`, COLOR.cold, 1), ...far], { left: w => w < 480 ? 150 : 240, lo: -.25, hi: .5, ticks: [-.2, 0, .2, .4], f: pc, rh: 42 })] },
+  () => { const t = M.trips.pm25, w = Math.max(280, Math.min(760, $('#panel').clientWidth * (innerWidth > 860 ? .58 : 1) - 34)), H = 330, x = v => 44 + (v + 460) / 920 * (w - 54), y = v => 150 - v / 45 * 140; let s = '';
+    const Ymax = Math.max(...M.trips.list.map(r => Math.abs(r.dust))) * 1.08, yy = v => 150 - v / Ymax * 138, X = Math.max(...M.trips.list.map(r => Math.abs(r.mw))) * 1.06, xx = v => 40 + (v + X) / (2 * X) * (w - 52);
+    for (const v of [-10, 0, 10]) if (Math.abs(v) < Ymax) s += `<line x1="40" x2="${w - 8}" y1="${yy(v)}" y2="${yy(v)}" stroke="${v ? COLOR.line : COLOR.ink}"/><text x="32" y="${yy(v) + 5}" text-anchor="end">${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}</text>`;
+    for (const v of [-300, -150, 0, 150, 300]) if (Math.abs(v) < X) s += `<line x1="${xx(v)}" x2="${xx(v)}" y1="8" y2="292" stroke="${v ? COLOR.line : COLOR.ink}"/><text x="${xx(v)}" y="310" text-anchor="middle">${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}</text>`;
+    M.trips.list.forEach((r, i) => s += `<circle class="trip" data-i="${i}" cx="${xx(r.mw)}" cy="${yy(r.dust)}" r="6" fill="${COLOR.plant}" stroke="#fbfcfb" stroke-width="2"/><circle data-i="${i}" tabindex="0" role="button" aria-label="${esc(nice(r.utc.slice(0, 10)) + ', ' + L.tdot(r))}" data-tip="${esc(nice(r.utc.slice(0, 10)) + '. ' + L.tdot(r))}" cx="${xx(r.mw)}" cy="${yy(r.dust)}" r="13" fill="transparent" style="cursor:pointer"/>`);
+    return [words(L.p3(t)), `<h3>${L.ty}</h3><svg viewBox="0 0 ${w} 338" height="338" style="margin-top:10px">${s}<text x="${w - 8}" y="332" text-anchor="end">${L.tx}</text></svg>`] },
+  () => { const u = M.unseen_2025, e = u.error, a = (u.plant_adds.by * 100).toFixed(1).replace('-', '−') + '%', tip = k => `${f1(e[k])} µg/m³`;
+    return [words(L.p4(u, a)), `<h3 style="margin-bottom:12px">${L.err}</h3>` + rowsChart([['usual', '#7b858c'], ['weather', COLOR.cold], ['weather_plant', COLOR.plant]].map(([k, c], i) => ({ name: L.e[i], color: c, v: e[k], tip: `${L.e[i]}: ${tip(k)}` })), { left: w => w < 480 ? 128 : 200, lo: 0, hi: 6, ticks: [0, 2, 4, 6], f: v => v, v: f1, rh: 44 })] },
+  () => { const s = M.simple.same, r = [...s.stations].sort((a, b) => a.km_to_plant - b.km_to_plant), a = [...r].sort((a, b) => b.smog - a.smog)[0], b = [...r].sort((a, b) => a.smog - b.smog)[0];
+    return [words(L.p5(s, a, b)), rowsChart(r.map(x => ({ name: `${x.name}, ${L.kmaway(Math.round(x.km_to_plant))}`, color: COLOR.dust, v: x.smog, tip: `${x.name}: ${L.of(x.smog, s.days.toLocaleString('en'))}` })), { left: w => w < 480 ? 172 : 220, lo: 0, hi: 420, ticks: [0, 100, 200, 300, 400], f: v => v, v: v => v, rh: 32 })] }];
+function paintAnswer() {
+  $('#tests').innerHTML = L.tests.map((t, i) => `<button role="tab" aria-selected="${i == test}" data-i="${i}">${t}</button>`).join('');
+  const [a, b] = PANELS[test](); $('#panel').innerHTML = `<div>${a}</div><div>${b}</div>`;
+  $('#limits').innerHTML = L.lim('Mitrovica', pc((M.planted.share_high - M.planted.share_low) / 2)).map(([h, p]) => `<div><h3>${h}</h3><p>${p}</p></div>`).join('');
+}
+$('#tests').onclick = e => { const b = e.target.closest('button'); if (b) { test = +b.dataset.i; paintAnswer(); $$('#tests button')[test].focus() } };
+const openTrip = e => { const i = e.target.dataset?.i; if (i != null && test == 3) { hideTip(); location.hash = `day/XK0011A/${M.trips.list[i].utc.slice(0, 10)}` } };
+$('#panel').addEventListener('click', openTrip); $('#panel').addEventListener('keydown', e => { if (e.key == 'Enter' || e.key == ' ') openTrip(e) });
+
+/* --- the data --------------------------------------------------------------------------------- */
+function paintData() {
+  const used = M.checks.checks.find(c => /impossible/i.test(c.name)).found.split(' ')[0], tidy = s => esc(s.replace(/[{}]/g, ''));
+  $('#dshort').textContent = L.dshort(M.rows, used);
+  $('#checks').innerHTML = M.checks.checks.map(c => { const [n, f, k] = lang == 'sq' ? c.sq : [c.name, c.found, c.caught]; return `<div class="check small"><span class="st">${c.ok ? '✓ ' + L.ok : c.blocks ? '✕ ' + L.bad : '! ' + L.note}</span><h3>${esc(n)}</h3><p>${tidy(f)}</p><p>${k ? `<span class="lab">${L.caught}:</span> ${tidy(k)}` : ''}</p></div>` }).join('');
+  $('#sources').innerHTML = `<tr>${L.scol.map((c, i) => `<th class="${i == 2 ? 'n' : ''}">${c}</th>`).join('')}</tr>` + M.checks.sources.map(s => `<tr><td><a href="${esc(s.link)}">${esc(s.name)}</a><br><span class="soft">${esc(s.by)}</span></td><td>${esc(s.terms)}</td><td class="n">${s.rows.toLocaleString('en')}</td><td style="white-space:nowrap">${s.first ? `${s.first} –<br>${s.last}` : ''}</td><td style="white-space:nowrap">${s.fetched.slice(0, 10)}</td></tr>`).join('');
+  const ys = [2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025];
+  $('#complete').innerHTML = `<tr><th>${L.station}</th>${ys.map(y => `<th>${y}</th>`).join('')}</tr>` + M.stations.map(s => `<tr><td>${esc(s.name)}</td>${ys.map(y => { const v = M.complete.find(c => c.station == s.code && c.year == y)?.share; return `<td style="background:${v ? `color-mix(in srgb, #8b979c ${Math.round(v * 60)}%, #fbfcfb)` : 'none'}">${v ? Math.round(Math.min(1, v) * 100) + '%' : '–'}</td>` }).join('')}</tr>`).join('');
+}
+
+/* --- start ------------------------------------------------------------------------------------ */
+function words_() {
+  L = T[lang]; document.documentElement.lang = lang; $('#lang').textContent = L.other; $('#lang').lang = lang == 'en' ? 'sq' : 'en';
+  $$('[data-t]').forEach(e => e.textContent = L[e.dataset.t]); $$('nav button').forEach(b => b.textContent = L[b.dataset.view]); $$('[data-ex]').forEach(b => b.textContent = L.ex[b.dataset.ex]);
+  $('#prev').textContent = L.prev; $('#next').textContent = L.next; $('#play').textContent = L.play; $('#worst').textContent = L.worst; $('#station').setAttribute('aria-label', L.station);
+}
+async function route() {
+  const [v, code, date] = location.hash.slice(1).split('/'), was = view; view = ['answer', 'data'].includes(v) ? v : 'day'; hideTip();
+  for (const m of ['day', 'answer', 'data']) $('#' + m).hidden = m != view;
+  $$('nav button').forEach(b => b.dataset.view == view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  if (was != view) scrollTo(0, 0);
+  if (view == 'answer') return paintAnswer(); if (view == 'data') return paintData();
+  const c = place(code) ? code : S?.code || 'XK0001A'; await showDay(c, /^\d{4}-\d\d-\d\d$/.test(date || '') ? date : null);
+}
+$('#lang').onclick = () => { lang = lang == 'en' ? 'sq' : 'en'; localStorage.lang = lang; stop(); words_(); route() };
+let rs; addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(() => view == 'day' ? D && paintDay() : view == 'answer' && paintAnswer(), 120) });
+addEventListener('hashchange', route);
+(async () => { M = await get('/api/meta'); $('#station').innerHTML = M.stations.map(s => `<option value="${s.code}">${esc(s.name)}</option>`).join(''); await document.fonts.load('16px Overpass'); words_(); route() })();
+</script>
+</body>
+</html>

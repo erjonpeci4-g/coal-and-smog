@@ -11,6 +11,7 @@ import numpy as np
 import polars as pl
 
 from analysis.effects import BASIN, OUT
+from analysis import data
 from pipeline import clean
 
 HOURS = 24
@@ -51,7 +52,7 @@ def change(left, i):
 
 def run():
     L = pl.read_parquet(OUT / 'left.parquet')
-    u = clean.read('units').sort('utc').upsample('utc', every='1h')
+    u = clean.read('units').filter(pl.col('utc').dt.year() <= data.LAST).sort('utc').upsample('utc', every='1h')
     events, mw, t = find(u), u['mw'].to_numpy(), u['utc']
     res, rng = dict(hours=HOURS, big=BIG), np.random.default_rng(2)
     for target in ('pm25', 'so2', 'no2'):

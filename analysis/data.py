@@ -3,6 +3,7 @@ import numpy as np
 import polars as pl
 
 from pipeline import clean
+from pipeline.sources import LAST
 
 LOCAL = pl.col('utc').dt.replace_time_zone('UTC').dt.convert_time_zone('Europe/Belgrade')
 WARM = 15  # degrees: below this day mean, homes start to need heat
@@ -23,6 +24,16 @@ def hours(place='basin'):
     return w.with_columns(a.sin().alias('sin'), a.cos().alias('cos'), LOCAL.dt.hour().alias('hour'), LOCAL.dt.weekday().alias('weekday'), LOCAL.dt.ordinal_day().alias('doy'),
                           LOCAL.dt.year().alias('year'), LOCAL.dt.month().alias('month'), LOCAL.dt.date().alias('date'), pl.col('utc').dt.epoch('d').alias('day'),
                           pl.max_horizontal(WARM - pl.col('t24'), 0.0).alias('cold'))
+
+
+def fingerprint(*names):
+    """Changes only when values up to the last analysed year change, so newer plant data does not restart the analysis."""
+    out = []
+    for n in names:
+        d = clean.read(n).filter(pl.col('utc').dt.year() <= LAST)
+        d = d.select('station', 'pollutant', 'utc', 'clean') if n == 'air' else d.drop('file', 'row', strict=False)
+        out.append(f'{n} {d.height} {int(np.bitwise_xor.reduce(d.hash_rows(1).to_numpy()))}')
+    return out
 
 
 def readings(station, pollutant):

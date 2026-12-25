@@ -8,7 +8,7 @@ Uncertainty: fortnights are drawn again 1,000 times (hours in one fortnight are 
 
 python -m analysis.effects            writes data/results/effects.json and data/results/left.parquet
 """
-import hashlib, json, os, sys
+import functools, hashlib, json, os, sys
 from concurrent.futures import ProcessPoolExecutor
 
 os.environ.setdefault('OMP_NUM_THREADS', '1')   # one thread each: more threads were slower on a shared laptop
@@ -20,7 +20,7 @@ from analysis import data
 from pipeline import clean
 
 OUT = clean.HERE / 'data' / 'results'
-BASIN = {'XK0001A': 'Prishtina (KHMI)', 'XK0002A': 'Prishtina (Rilindja)', 'XK0011A': 'Obiliq', 'XK0010A': 'Palaj', 'XK0012A': 'Dardhishtë'}
+BASIN = {'XK0001A': 'Prishtina (Institute)', 'XK0002A': 'Prishtina (Rilindja)', 'XK0011A': 'Obiliq', 'XK0010A': 'Palaj', 'XK0012A': 'Dardhishtë'}
 TOWNS = {'XK0009A': 'gjilan', 'XK0005A': 'peja', 'XK0006A': 'prizren', 'XK0004A': 'mitrovica', 'XK0003A': 'drenas', 'XK0008A': 'hani'}
 FOR_PLANT = data.MIX + data.CALENDAR + data.TEMPERATURE            # weather, temperature and season are held still
 FOR_COLD = data.MIX + data.CALENDAR + ['mw24']                     # weather, season and the plant are held still
@@ -40,9 +40,10 @@ def left_over(X, y, fold):
     return out
 
 
+@functools.cache
 def inputs():
     """Short name for the exact state of the clean tables, the model and its inputs."""
-    state = [clean.built_from(n) for n in ('air', 'weather', 'airport', 'coal')] + [CONTROLS, str(model().get_params()), data.WARM]
+    state = [data.fingerprint('air', 'weather', 'airport', 'coal')] + [CONTROLS, str(model().get_params()), data.WARM]
     return hashlib.sha256(json.dumps(state, sort_keys=True).encode()).hexdigest()[:10]
 
 
@@ -108,6 +109,19 @@ def leftovers(workers=4):
     return L
 
 
+def downwind(h):
+    """For each station: the hours when the air came from the nearest plant, and the hours when it did not."""
+    plants = [(r['lat'], r['lon']) for r in pl.read_csv(clean.REF / 'places.csv').iter_rows(named=True) if r['name'].startswith('Kosovo ')]
+    out = {}
+    for r in clean.read('stations').filter(pl.col('code').is_in(list(BASIN))).iter_rows(named=True):
+        lat, lon = min(plants, key=lambda p: clean.km(r['lat'], r['lon'], *p))
+        north, east = lat - r['lat'], (lon - r['lon']) * np.cos(np.radians(42.6))       # from the station to the plant
+        size = np.hypot(north, east)
+        along = pl.col('sin') * east / size + pl.col('cos') * north / size              # 1 = wind straight from the plant
+        out[r['code']] = {'from the plant': h.filter(along > 0.7).select('utc'), 'not from it': h.filter(along <= 0.7).select('utc')}
+    return out
+
+
 def summary(L):
     h = data.hours().filter(pl.col('mw72').is_not_null(), pl.col('year') <= 2025)
     winter = h.filter(pl.col('month').is_in([11, 12, 1, 2])).select('utc')
@@ -126,6 +140,8 @@ def summary(L):
             c.update(mean=m, **{f'share_{k}': c[k] * res['mean_cold'] / m for k in ('slope', 'low', 'high')})
             res[kind][name] = c
         res['markers'][name] = {p: dict(slope(pair(L, 'basin', ss, p, 'plant', 'mw6')), mean=mean(ss, p)) for p in ('so2', 'no2')}
+    wind = downwind(h)
+    res['wind'] = {p: {w: slope([pair(L, 'basin', [s], p, 'plant', 'mw6', wind[s][w])[0] for s in BASIN]) for w in ('from the plant', 'not from it')} for p in ('pm25', 'so2')}
     for s, place in TOWNS.items():
         m = L.filter(pl.col('station') == s, pl.col('target') == 'pm25')['value'].mean()
         cold = data.hours(place).filter(pl.col('mw72').is_not_null(), pl.col('year') <= 2025)['cold'].mean()
@@ -148,5 +164,8 @@ if __name__ == '__main__':
     for kind in ('cold', 'season'):
         for n, e in r[kind].items():
             print(f'{kind:6}{n:11}           ', f(e))
+    for p, d in r['wind'].items():
+        for w, e in d.items():
+            print(f'wind {w:15} {p:5}', f(e))
     for n, d in r['markers'].items():
         print(f'marker {n:11}', 'so2', f(d['so2']), f"of {d['so2']['mean']:.1f}", ' no2', f(d['no2']), f"of {d['no2']['mean']:.1f}")
